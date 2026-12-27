@@ -77,7 +77,9 @@ test("overlapping relaunch segments only contact each recipient once", async () 
   row.optimizationResult = { variants: ["one","general"].map(base_segment => ({base_segment,micro_segment:base_segment,campaign:{}})) }
   await api.approveAndRelaunchOptimized("u","t")
   assert.deepEqual(calls, [["g"],["h"]])
-  await flush()
+  assert.ok(row.reportDue instanceof Date)
+  await api.analyzeCampaign("u", row.real_campaign_id, structuredClone(row))
+  assert.equal(row.reportDue, null)
   assert.equal(row.status, "COMPLETED")
 })
 test("winner confirmation and retest compete for one claim", async () => {

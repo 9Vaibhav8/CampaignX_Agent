@@ -1,4 +1,4 @@
-export const fields = "status real_campaign_id relaunchResults abMetrics abTestResults metrics finalScore optimizationHistory winner optimizationResult -_id"
+export const fields = "status real_campaign_id relaunchResults abMetrics abTestResults metrics finalScore optimizationHistory winner optimizationResult reportError reportDue reportAttempts -_id"
 
 export const statusHandler = (Campaign, MAX_OPTIMIZATION_ATTEMPTS) => async (req, res) => {
   try {
@@ -41,6 +41,9 @@ export const statusHandler = (Campaign, MAX_OPTIMIZATION_ATTEMPTS) => async (req
 
     res.json({
       status: doc.status,
+      report_error: doc.reportError ?? null,
+      report_attempts: doc.reportAttempts ?? 0,
+      report_due: doc.reportDue ?? null,
       real_campaign_id: doc.real_campaign_id ?? null,
       relaunch_results: doc.relaunchResults ?? null,
 

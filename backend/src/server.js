@@ -1,3 +1,6 @@
+import { startReports } from "./services/reportWorker.js"
+import { Campaign } from "./models/Campaign.model.js"
+import { collectAbTestMetrics, analyzeCampaign } from "./orchestrator/campaignOrchestrator.js"
 import 'dotenv/config'
 import express from "express"
 import cors from "cors"
@@ -11,7 +14,8 @@ const app = express()
 app.use(cors())
 app.use(express.json())
 
-connectDB()
+await connectDB()
+startReports(Campaign, { collectAbTestMetrics, analyzeCampaign })
 
 app.get("/", (req, res) => {
   res.send("AI Campaign Backend Running 🚀")

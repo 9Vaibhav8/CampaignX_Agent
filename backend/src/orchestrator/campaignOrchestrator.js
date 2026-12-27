@@ -156,7 +156,6 @@ const resolveOptimalSendTime = (microSegment) => {
   return formatSendTimeFromDate(targetTime)
 }
 
-
 export const runCampaignPipeline = async (user_id, brief) => {
   console.log("[pipeline] Step 1: Interpreting brief...")
   const parsedBrief = await interpretBrief(brief)
@@ -233,7 +232,6 @@ export const runCampaignPipeline = async (user_id, brief) => {
   }
 }
 
-
 export const approveCampaign = async (user_id, campaign_id, acceptedVariantIds = ["A", "B", "C"]) => {
   const doc = await Campaign.findOne({ user_id, temp_id: campaign_id })
   if (!doc) throw new Error("[approveCampaign] Campaign not found")
@@ -253,8 +251,7 @@ export const approveCampaign = async (user_id, campaign_id, acceptedVariantIds =
       const send_time = formatSendTime(20)
       const result = await sendCampaign({ ...winner.campaign, send_time }, audience)
       await transition(Campaign, claim, { status: "WINNER_SENT", winner, send_time, real_campaign_id: result.campaign_id })
-      setImmediate(() => analyzeCampaign(user_id, result.campaign_id).catch(console.error))
-      return { status: "WINNER_SENT", campaign_id: result.campaign_id, full_audience_size: audience.length, winner_variant: winner.id }
+        return { status: "WINNER_SENT", campaign_id: result.campaign_id, full_audience_size: audience.length, winner_variant: winner.id }
     })
   }
   const perVariant = Math.ceil(doc.testGroup.length / acceptedVariants.length)
@@ -281,12 +278,6 @@ export const approveCampaign = async (user_id, campaign_id, acceptedVariantIds =
       { status: "AB_TEST_SENT", acceptedVariantIds, abTestResults: validResults }
     )
 
-    setImmediate(() =>
-      collectAbTestMetrics(user_id, campaign_id).catch(e =>
-        console.error(`[approveCampaign] Auto metrics collection failed: ${e.message}`)
-      )
-    )
-
     return {
       message: `${validResults.length} variant(s) sent — autonomous monitoring started`,
       campaign_id,
@@ -297,9 +288,8 @@ export const approveCampaign = async (user_id, campaign_id, acceptedVariantIds =
   })
 }
 
-
-export const collectAbTestMetrics = async (user_id, campaign_id) => {
-  const doc = await Campaign.findOne({ user_id, temp_id: campaign_id })
+export const collectAbTestMetrics = async (user_id, campaign_id, claimed) => {
+  const doc = claimed ?? await Campaign.findOne({ user_id, temp_id: campaign_id })
   if (!doc) throw new Error("[collectMetrics] Campaign not found")
   if (doc.status !== "AB_TEST_SENT") throw new Error("[collectMetrics] A/B test not yet sent")
   if (!doc.abTestResults?.length) throw new Error("[collectMetrics] No A/B test results on record")
@@ -401,7 +391,6 @@ export const collectAbTestMetrics = async (user_id, campaign_id) => {
   }
 }
 
-
 export const confirmAndSendWinner = async (user_id, campaign_id) => {
   const doc = await Campaign.findOne({ user_id, temp_id: campaign_id })
   if (!doc) throw new Error("[confirmWinner] Campaign not found")
@@ -420,21 +409,12 @@ export const confirmAndSendWinner = async (user_id, campaign_id) => {
   return dispatch(Campaign, doc, async claim => {
     const result = await sendCampaign({ ...doc.winner.campaign, send_time }, audienceToSend)
 
-    // FIX #1 — updateOne awaited before setImmediate fires so real_campaign_id
-    // is guaranteed to be in DB before analyzeCampaign does findOne({ user_id, real_campaign_id })
     await transition(Campaign, claim,
       {
         status: "WINNER_SENT",
         real_campaign_id: result.campaign_id,
         send_time,
       }
-    )
-
-    // Safe to fire now — DB write is confirmed
-    setImmediate(() =>
-      analyzeCampaign(user_id, result.campaign_id).catch(e =>
-        console.error(`[confirmWinner] Auto analyze failed: ${e.message}`)
-      )
     )
 
     console.log(`[confirmWinner] ✓ Winner sent to ${audienceToSend.length} recipients — ID: ${result.campaign_id}`)
@@ -449,7 +429,6 @@ export const confirmAndSendWinner = async (user_id, campaign_id) => {
     }
   })
 }
-
 
 export const approveAndRelaunchOptimized = async (user_id, campaign_id, approvedMicroSegments = "all") => {
   const doc = await Campaign.findOne({ user_id, temp_id: campaign_id })
@@ -524,34 +503,6 @@ export const approveAndRelaunchOptimized = async (user_id, campaign_id, approved
       }
     )
 
-    setImmediate(async () => {
-      try {
-        const allMetrics = await Promise.all(
-          sendResults.map(r =>
-            pollMetricsUntilReady(r.campaign_id)
-              .then(m => ({ campaign_id: r.campaign_id, micro_segment: r.micro_segment, metrics: m }))
-              .catch(e => {
-                console.error(`[relaunch] Metrics failed for ${r.micro_segment}: ${e.message}`)
-                return null
-              })
-          )
-        )
-
-        const validMetrics = allMetrics.filter(Boolean)
-        if (validMetrics.length !== sendResults.length) {
-          console.error("[relaunch] Incomplete metrics, skipping aggregate analysis")
-          return
-        }
-
-        const aggregated = aggregateMetrics(validMetrics.map(m => m.metrics))
-
-        console.log(`[relaunch] Aggregated metrics — OR: ${(aggregated.open_rate * 100).toFixed(1)}% CR: ${(aggregated.click_rate * 100).toFixed(1)}%`)
-        await analyzeCampaign(user_id, sendResults[0].campaign_id, aggregated)
-      } catch (e) {
-        console.error(`[relaunch] Auto analyze failed: ${e.message}`)
-      }
-    })
-
     return {
       message: `${sendResults.length} micro-segment variant(s) relaunched`,
       campaign_id,
@@ -562,15 +513,17 @@ export const approveAndRelaunchOptimized = async (user_id, campaign_id, approved
   })
 }
 
-
-export const analyzeCampaign = async (user_id, real_campaign_id, preAggregatedMetrics = null) => {
-  const doc = await Campaign.findOne({ user_id, real_campaign_id })
+export const analyzeCampaign = async (user_id, real_campaign_id, claimed) => {
+  const doc = claimed ?? await Campaign.findOne({ user_id, real_campaign_id })
   if (!doc) throw new Error("[analyzeCampaign] Campaign not found")
 
   if (!["WINNER_SENT", "RELAUNCHED"].includes(doc.status)) throw new Error("Campaign already changed")
   console.log(`[analyzeCampaign] Autonomously fetching final metrics for: ${real_campaign_id}`)
 
-  const metrics = preAggregatedMetrics ?? await pollMetricsUntilReady(real_campaign_id)
+  if (doc.status === "RELAUNCHED" && !doc.relaunchResults?.length) throw new Error("Missing relaunch reports")
+  const metrics = doc.status === "RELAUNCHED"
+    ? aggregateMetrics(await Promise.all(doc.relaunchResults.map(r => pollMetricsUntilReady(r.campaign_id))))
+    : await pollMetricsUntilReady(real_campaign_id)
   const score = scoreVariant(metrics)
 
   console.log(`[analyzeCampaign] Score: ${score.toFixed(4)} OR: ${(metrics.open_rate * 100).toFixed(1)}% CR: ${(metrics.click_rate * 100).toFixed(1)}%`)
@@ -661,7 +614,6 @@ export const analyzeCampaign = async (user_id, real_campaign_id, preAggregatedMe
   }
 }
 
-
 export const relaunchOptimizedCampaign = async (user_id, real_campaign_id) => {
   const doc = await Campaign.findOne({ user_id, real_campaign_id })
   if (!doc) throw new Error("[relaunch] Campaign not found")
@@ -746,13 +698,6 @@ export const optimizeAndRetestWinner = async (user_id, campaign_id) => {
         // preserve previous winner info for reference
         previousWinner: doc.winner,
       }
-    )
-
-    // Autonomous metrics collection — same as original A/B flow
-    setImmediate(() =>
-      collectAbTestMetrics(user_id, campaign_id).catch(e =>
-        console.error(`[optimizeAndRetest] Auto metrics collection failed: ${e.message}`)
-      )
     )
 
     return {
