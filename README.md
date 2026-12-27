@@ -72,3 +72,7 @@ Deployed Link  - https://campaignx-agent.onrender.com
 This project is licensed under the MIT License.
 
 
+
+## Campaign access
+
+All 11 campaign routes require a bearer token. New campaigns inherit the authenticated account ID. Records created before ownership tracking remain inaccessible until an administrator verifies and assigns their owner. Back up existing records before migrating them.

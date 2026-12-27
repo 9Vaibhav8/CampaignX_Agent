@@ -2,6 +2,7 @@ import mongoose from "mongoose"
 
 const campaignSchema = new mongoose.Schema(
   {
+    user_id: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true, immutable: true, index: true },
     temp_id: { type: String, required: true, unique: true, index: true },
 
     parsedBrief:        { type: mongoose.Schema.Types.Mixed },

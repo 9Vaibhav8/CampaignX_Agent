@@ -1,3 +1,6 @@
+import { protect } from "../middleware/authMiddleware.js"
+import { campaignAccess } from "../middleware/campaignAccess.js"
+import { Campaign } from "../models/Campaign.model.js"
 import express from "express"
 import {
   createCampaign,
@@ -14,30 +17,32 @@ import {
 } from "../controllers/campaignController.js"
 
 const router = express.Router()
+router.use(protect)
+const owned = campaignAccess(Campaign)
 
 // ── Step 1–4: Create campaign (Brief → Segment → Generate × 3 → Save) ────────
 router.post("/create",           createCampaign)
 
 
-router.post("/approve",          approveCampaignController)
-router.post("/reject",           rejectCampaignController)
+router.post("/approve", owned, approveCampaignController)
+router.post("/reject", owned, rejectCampaignController)
 
-router.post("/collect-metrics",  collectAbTestMetricsController)
+router.post("/collect-metrics", owned, collectAbTestMetricsController)
 
-router.post("/confirm-winner",   confirmAndSendWinnerController)
+router.post("/confirm-winner", owned, confirmAndSendWinnerController)
 
-router.post("/approve-optimized", approveOptimizedController)
-
-
-router.post("/approve-relaunch", approveRelaunchOptimizedController)
+router.post("/approve-optimized", owned, approveOptimizedController)
 
 
-router.post("/analyze",          analyzeCampaignController)
+router.post("/approve-relaunch", owned, approveRelaunchOptimizedController)
 
 
-router.post("/relaunch",         relaunchCampaignController)
+router.post("/analyze", owned, analyzeCampaignController)
 
-router.get("/status/:campaign_id", getCampaignStatusHandler)
-router.post("/optimize-retest", optimizeAndRetestWinnerController)
+
+router.post("/relaunch", owned, relaunchCampaignController)
+
+router.get("/status/:campaign_id", owned, getCampaignStatusHandler)
+router.post("/optimize-retest", owned, optimizeAndRetestWinnerController)
 
 export default router
