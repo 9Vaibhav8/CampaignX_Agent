@@ -1,3 +1,4 @@
+import { campaignProvider } from "../services/campaignProvider.js"
 import axios from "axios"
 import "dotenv/config"
 
@@ -53,24 +54,12 @@ export const sendCampaign = async (campaign, customerIds) => {
   console.log(`[sendCampaign] Body preview:\n${body.slice(0, 300)}...`)
   console.log(`[sendCampaign] Body length: ${body.length} chars`)
 
-  let response
+  const provider = campaignProvider(axios)
+  let data
   try {
-    response = await axios.post(
-      `${process.env.CAMPAIGNX_BASE_URL}/api/v1/send_campaign`,
-      {
-        subject:           campaign.subject,
-        body,
-        list_customer_ids: validIds,
-        send_time:         campaign.send_time,
-      },
-      {
-        headers: {
-          "X-API-Key":    process.env.CAMPAIGNX_API_KEY,
-          "Content-Type": "application/json",
-        },
-        timeout: 15_000,
-      }
-    )
+    data = await provider.send({
+      subject: campaign.subject, body, list_customer_ids: validIds, send_time: campaign.send_time
+    })
   } catch (e) {
     const status    = e?.response?.status
     const detail    = e?.response?.data?.message || e.message
@@ -79,7 +68,6 @@ export const sendCampaign = async (campaign, customerIds) => {
     throw new Error(`[sendCampaign] API call failed (${status}): ${detail}`)
   }
 
-  const data        = response.data
   const campaign_id = Array.isArray(data) ? data[0]?.campaign_id : data?.campaign_id
 
   if (!campaign_id) {
@@ -87,6 +75,6 @@ export const sendCampaign = async (campaign, customerIds) => {
     throw new Error("[sendCampaign] campaign_id missing from response")
   }
 
-  console.log(`[sendCampaign] ✓ Sent to ${validIds.length} recipients — campaign_id: ${campaign_id}`)
+  console.log(`[sendCampaign] ${provider.mode === "demo" ? "Simulated delivery to" : "Sent to"} ${validIds.length} recipients — campaign_id: ${campaign_id}`)
   return { campaign_id, raw: data }
 }
