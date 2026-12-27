@@ -42,7 +42,7 @@ router.post("/analyze", owned, analyzeCampaignController)
 
 router.post("/relaunch", owned, relaunchCampaignController)
 
-router.get("/status/:campaign_id", owned, getCampaignStatusHandler)
+router.get("/status/:campaign_id", getCampaignStatusHandler)
 router.post("/optimize-retest", owned, optimizeAndRetestWinnerController)
 
 export default router

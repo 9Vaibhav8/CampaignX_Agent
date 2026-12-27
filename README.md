@@ -82,3 +82,14 @@ All 11 campaign routes require a bearer token. New campaigns inherit the authent
 Run `cd backend && npm test` on Node 24. The concurrency test invokes the orchestrator 100 times with mocked MongoDB and provider calls. One approval dispatches three variants and 99 competing approvals are rejected. This measures application behavior in a simulation.
 
 The campaign status and version must match before a send can claim SENDING. After a crash or uncertain provider response, reconcile SENDING or FAILED records against provider history before any manual recovery. No automatic retry or provider-level exactly-once guarantee is available. An intentional retest or relaunch can contact recipients again. Within a relaunch the first matching segment wins.
+
+## Campaign status benchmark
+
+From backend on Node 24.24.0 run `npm run bench:status`. One local run with a synthetic 1,000-recipient campaign gave:
+
+| Status read path | Campaign queries | Fixture JSON bytes | Median ms | p95 ms |
+|---|---:|---:|---:|---:|
+| Ownership check + full read | 2 | 85,169 | 5.07 | 49.69 |
+| Owner-filtered projection | 1 | 408 | 1.54 | 30.79 |
+
+The loopback HTTP harness alternates paths with 50 warmups and 500 measured requests each, checking identical response bodies. It models the previous and current reads using pre-encoded JSON and the same response builder. Fixture bytes describe simulated database results, not HTTP response size. Express, JWT validation, MongoDB, BSON and Mongoose hydration are excluded. Timings vary with host load and do not estimate production latency. Query counts exclude authentication.
