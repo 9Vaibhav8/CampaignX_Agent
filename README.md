@@ -103,3 +103,7 @@ The Node server starts a MongoDB-backed polling worker after connecting. Run at 
 - A worker checks every ten seconds when idle. Its atomic claim increments the version and reserves the job for five minutes. Processing times out after four minutes. Underlying provider requests may finish later, but stale writes fail version checks.
 - Automatic report work retries after 1, 2, 4, 8 and 16 minutes. It never invokes the email-send service. After six failed attempts, check report_error via campaign status. As the owner, request /api/campaign/collect-metrics with the temporary campaign_id for AB_TEST_SENT or /api/campaign/analyze with the real campaign_id for WINNER_SENT or RELAUNCHED (POST with bearer token). Confirm report availability first.
 - Run npm test in backend on Node 24. Worker tests use an in-memory MongoDB substitute and simulated time. Validate with a staging database before deployment.
+
+## Continuous integration
+
+GitHub Actions checks pushes and pull requests on Node 24. The backend job installs locked dependencies, syntax-checks source files and runs npm test. The frontend job builds with Vite and uploads the dist directory for seven days. Neither job deploys the app or requires production credentials.
