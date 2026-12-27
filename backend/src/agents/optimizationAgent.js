@@ -1,8 +1,10 @@
+import { useGemini, geminiText } from "../services/llm.js"
 import "dotenv/config"
 import axios from "axios"
 
 // ── Qwen via NVIDIA API ───────────────────────────────────────────────────────
-const callQwen = async (prompt) => {
+const callOptimizer = async (prompt) => {
+  if (useGemini()) return JSON.parse(await geminiText(prompt))
   try {
     const response = await axios.post(
       "https://integrate.api.nvidia.com/v1/chat/completions",
@@ -19,7 +21,7 @@ const callQwen = async (prompt) => {
           Authorization: `Bearer ${process.env.NVIDIA_API_KEY}`,
           Accept: "application/json",
         },
-        responseType: "json",
+        responseType: "json", timeout: 30000,
       }
     )
 
@@ -35,7 +37,7 @@ const callQwen = async (prompt) => {
       return JSON.parse(cleaned)
     } catch (e) {
       console.error("[optimizeCampaign] JSON parse failed:", rawContent?.slice(0, 300))
-      throw new Error("Qwen returned invalid JSON")
+      throw new Error("Optimizer returned invalid JSON")
     }
 
   } catch (e) {
@@ -159,10 +161,10 @@ Rules:
 - Do NOT reuse subject lines, body copy, or CTAs from the failed variants above
 `
 
-  const parsed = await callQwen(prompt)
+  const parsed = await callOptimizer(prompt)
 
   if (!Array.isArray(parsed.variants) || parsed.variants.length === 0) {
-    throw new Error("[optimizeCampaign] Qwen returned no variants array")
+    throw new Error("[optimizeCampaign] Optimizer returned no variants array")
   }
 
   const capped = parsed.variants.slice(0, MAX_VARIANTS).map(v => ({
@@ -177,19 +179,19 @@ Rules:
     campaign: {
       subject: (() => {
         const s = (v.campaign?.subject ?? "").trim().slice(0, 60)
-        if (!s) throw new Error(`[optimizeAllVariants] Qwen returned empty subject for variant ${v.micro_segment}`)
+        if (!s) throw new Error(`[optimizeAllVariants] Optimizer returned empty subject for variant ${v.micro_segment}`)
         return s
       })(),
       subject_alt: v.campaign?.subject_alt ?? "",
       preheader: v.campaign?.preheader ?? "",
       body: (() => {
         const b = (v.campaign?.body ?? "").trim()
-        if (!b) throw new Error(`[optimizeAllVariants] Qwen returned empty body for variant ${v.micro_segment}`)
+        if (!b) throw new Error(`[optimizeAllVariants] Optimizer returned empty body for variant ${v.micro_segment}`)
         return b
       })(),
       cta: (() => {
         const c = (v.campaign?.cta ?? "").trim()
-        if (!c) throw new Error(`[optimizeAllVariants] Qwen returned empty CTA for variant ${v.micro_segment}`)
+        if (!c) throw new Error(`[optimizeAllVariants] Optimizer returned empty CTA for variant ${v.micro_segment}`)
         return c
       })(),
       style_applied: v.campaign?.style_applied ?? "",
@@ -293,10 +295,10 @@ Rules:
 - Do NOT reuse subject, body, or CTA from the current winner above
 `
 
-  const parsed = await callQwen(prompt)
+  const parsed = await callOptimizer(prompt)
 
   if (!Array.isArray(parsed.variants) || parsed.variants.length === 0) {
-    throw new Error("[optimizeCampaign] Qwen returned no variants array")
+    throw new Error("[optimizeCampaign] Optimizer returned no variants array")
   }
 
   const capped = parsed.variants.slice(0, MAX_VARIANTS).map(v => ({
@@ -311,19 +313,19 @@ Rules:
     campaign: {
       subject: (() => {
         const s = (v.campaign?.subject ?? "").trim().slice(0, 60)
-        if (!s) throw new Error(`[optimizeCampaign] Qwen returned empty subject for ${v.micro_segment}`)
+        if (!s) throw new Error(`[optimizeCampaign] Optimizer returned empty subject for ${v.micro_segment}`)
         return s
       })(),
       subject_alt: v.campaign?.subject_alt ?? "",
       preheader: v.campaign?.preheader ?? "",
       body: (() => {
         const b = (v.campaign?.body ?? "").trim()
-        if (!b) throw new Error(`[optimizeCampaign] Qwen returned empty body for ${v.micro_segment}`)
+        if (!b) throw new Error(`[optimizeCampaign] Optimizer returned empty body for ${v.micro_segment}`)
         return b
       })(),
       cta: (() => {
         const c = (v.campaign?.cta ?? "").trim()
-        if (!c) throw new Error(`[optimizeCampaign] Qwen returned empty CTA for ${v.micro_segment}`)
+        if (!c) throw new Error(`[optimizeCampaign] Optimizer returned empty CTA for ${v.micro_segment}`)
         return c
       })(),
       style_applied: v.campaign?.style_applied ?? "",
