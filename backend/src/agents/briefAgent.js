@@ -1,12 +1,7 @@
 import { ChatPromptTemplate } from "@langchain/core/prompts"
-import { ChatMistralAI }      from "@langchain/mistralai"
+import { invokeTemplate } from "../services/llm.js"
 import 'dotenv/config'
 
-const model = new ChatMistralAI({
-  apiKey:      process.env.MISTRAL_API_KEY,
-  model:       "mistral-small-latest",
-  temperature: 0.5,
-})
 
 const VALID_SEGMENTS = [
   "all", "vip_loyalist", "at_risk_customer", "high_potential_prospect",
@@ -151,11 +146,10 @@ Return ONLY a valid JSON object. No markdown. No backticks. No text before or af
 }}
 `)
 
-  const chain = prompt.pipe(model)
 
   let raw
   try {
-    const response = await chain.invoke({ brief })
+    const response = await invokeTemplate(prompt, { brief })
     raw = response.content
   } catch (e) {
     throw new Error(`[briefAgent] LLM invocation failed: ${e.message}`)

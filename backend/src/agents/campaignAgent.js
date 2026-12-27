@@ -1,14 +1,9 @@
 import 'dotenv/config'
 import { ChatPromptTemplate } from "@langchain/core/prompts"
-import { ChatMistralAI } from "@langchain/mistralai"
+import { invokeTemplate } from "../services/llm.js"
 
 const randomSeed = Math.random()
 
-const model = new ChatMistralAI({
-  apiKey: process.env.MISTRAL_API_KEY,
-  model: "mistral-small-latest",
-  temperature: 0.5, 
-})
 
 
 const FALLBACK_EMAILS = {
@@ -152,13 +147,12 @@ Return ONLY a valid JSON object. No markdown. No backticks. No text before or af
 }}
 `)
 
-  const chain = prompt.pipe(model)
 
   let parsed
   let usedFallback = false
 
   try {
-    const response = await chain.invoke({
+    const response = await invokeTemplate(prompt, {
       segment,
       strategy:        strategyBlock,
       recipient_count: recipient_count.toLocaleString("en-IN"),
