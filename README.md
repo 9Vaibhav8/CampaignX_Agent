@@ -93,3 +93,17 @@ From backend on Node 24.24.0 run `npm run bench:status`. One local run with a sy
 | Owner-filtered projection | 1 | 408 | 1.54 | 30.79 |
 
 The loopback HTTP harness alternates paths with 50 warmups and 500 measured requests each, checking identical response bodies. It models the previous and current reads using pre-encoded JSON and the same response builder. Fixture bytes describe simulated database results, not HTTP response size. Express, JWT validation, MongoDB, BSON and Mongoose hydration are excluded. Timings vary with host load and do not estimate production latency. Query counts exclude authentication.
+
+## Persistent campaign reports
+
+The Node server starts a MongoDB-backed polling worker after connecting. Run at least one active server for timely processing. Sleeping instances resume due work when awake. No Redis or new secrets are needed.
+
+- The send-result write also stores reportDue. Existing records without a due date require manual reporting. A crash before this write still requires provider reconciliation for SENDING campaigns.
+- Initial collection is due one minute after the last scheduled send (DD:MM:YY HH:mm:ss in IST), or one minute after saving if later. This is an initial observation window, not a guarantee that engagement has stabilized.
+- A worker checks every ten seconds when idle. Its atomic claim increments the version and reserves the job for five minutes. Processing times out after four minutes. Underlying provider requests may finish later, but stale writes fail version checks.
+- Automatic report work retries after 1, 2, 4, 8 and 16 minutes. It never invokes the email-send service. After six failed attempts, check report_error via campaign status. As the owner, request /api/campaign/collect-metrics with the temporary campaign_id for AB_TEST_SENT or /api/campaign/analyze with the real campaign_id for WINNER_SENT or RELAUNCHED (POST with bearer token). Confirm report availability first.
+- Run npm test in backend on Node 24. Worker tests use an in-memory MongoDB substitute and simulated time. Validate with a staging database before deployment.
+
+## Continuous integration
+
+GitHub Actions checks pushes and pull requests on Node 24. The backend job installs locked dependencies, syntax-checks source files and runs npm test. The frontend job builds with Vite and uploads the dist directory for seven days. Neither job deploys the app or requires production credentials.

@@ -1,7 +1,8 @@
+import { reportSchedule } from "./reportWorker.js"
 export async function transition(Model, doc, changes) {
   const result = await Model.updateOne(
     { _id: doc._id, user_id: doc.user_id, status: doc.status, version: doc.version },
-    { ...changes, $inc: { version: 1 } },
+    { ...changes, ...reportSchedule(changes), $inc: { version: 1 } },
     { writeConcern: { w: "majority" } }
   )
   if (result.matchedCount !== 1) {
