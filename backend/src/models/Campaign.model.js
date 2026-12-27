@@ -2,6 +2,10 @@ import mongoose from "mongoose"
 
 const campaignSchema = new mongoose.Schema(
   {
+    user_id: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true, immutable: true, index: true },
+    reportDue: { type: Date, index: true },
+    reportAttempts: { type: Number, default: 0 },
+    reportError: String,
     temp_id: { type: String, required: true, unique: true, index: true },
 
     parsedBrief:        { type: mongoose.Schema.Types.Mixed },
@@ -23,6 +27,7 @@ const campaignSchema = new mongoose.Schema(
       type: String,
       enum: [
         "PENDING_APPROVAL",
+        "SENDING",
         "AB_TEST_SENT",
         "COLLECTING_METRICS",          // intermediate — auto-step in progress
         "WINNER_PENDING_CONFIRMATION",
@@ -31,7 +36,7 @@ const campaignSchema = new mongoose.Schema(
         "RELAUNCHED",
         "COMPLETED",
         "REJECTED",
-        "FAILED",                      // written when any setImmediate step crashes
+        "FAILED",
       ],
       default: "PENDING_APPROVAL",
     },

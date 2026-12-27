@@ -346,7 +346,7 @@ const SectionLabel = ({ icon: Icon, label, color = T.sky }) => (
 const VARIANT_COLORS = [T.gold, T.sky, T.indigo];
 const VARIANT_LABELS = ['A', 'B', 'C'];
 const MAX_OPTIMIZATION_ATTEMPTS = 3
-const TERMINAL_STATES = ["COMPLETED", "REJECTED"]
+const TERMINAL_STATES = ["COMPLETED", "REJECTED", "FAILED"]
 const PAUSE_POLLING_STATES = ["RELAUNCHED", "WINNER_PENDING_CONFIRMATION", "OPTIMIZATION_PENDING_APPROVAL"]
 
 const CampaignFlowMessage = ({ initialData, chatId, onChatIdUpdate }) => {
@@ -473,6 +473,7 @@ const CampaignFlowMessage = ({ initialData, chatId, onChatIdUpdate }) => {
         }
 
         // BUG FIX #7 — only stop at true terminal states
+        if (res.status === "FAILED") setErrorMessage("Delivery uncertain. Check provider records before retrying.")
         if (TERMINAL_STATES.includes(res.status)) {
           clearInterval(poll)
           return
@@ -525,6 +526,18 @@ const CampaignFlowMessage = ({ initialData, chatId, onChatIdUpdate }) => {
 
   // Pipeline: APPROVAL GATE #1 → A/B TEST SEND
   const handleApprove = async () => {
+    if (initialData?.ab_test_skipped) {
+      const id = window.prompt("Choose one variant to send to the full audience (A, B or C)")?.trim().toUpperCase()
+      if (!id) return
+      if (!["A", "B", "C"].includes(id)) return setErrorMessage("Choose A, B or C")
+      const res = await go("Sending selected variant...", () => approveCampaign(createId, [id]))
+      if (res) {
+        setWinnerSentData(res)
+        setCampaignStatus(res.status)
+        await save({ role: "agent", type: "text", text: `Variant ${id} sent directly to ${res.full_audience_size} recipients.` })
+      }
+      return
+    }
     if (autoCollectTimerRef.current) clearTimeout(autoCollectTimerRef.current)
     addTask("approve", "Sending A/B/C variants to test group (20%)...")
     const res = await go("Sending A/B/C variants to test group (20%)...", () =>
