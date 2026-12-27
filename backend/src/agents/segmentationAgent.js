@@ -1,3 +1,4 @@
+import { campaignProvider } from "../services/campaignProvider.js"
 import axios from "axios"
 import "dotenv/config"
 
@@ -348,14 +349,7 @@ export const segmentUsers = async (parsedBrief) => {
   
   let customers
   try {
-    const response = await axios.get(
-      `${process.env.CAMPAIGNX_BASE_URL}/api/v1/get_customer_cohort`,
-      {
-        headers: { "X-API-Key": process.env.CAMPAIGNX_API_KEY },
-        timeout: 10_000,
-      }
-    )
-    customers = response.data.data
+    customers = await campaignProvider(axios).customers()
     if (!Array.isArray(customers) || customers.length === 0) {
       throw new Error("Empty or malformed customer list received")
     }
