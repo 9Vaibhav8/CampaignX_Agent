@@ -23,6 +23,7 @@
   "type": "module",
   "scripts": {
     "dev": "nodemon src/server.js",
-     "start": "node src/server.js"
+    "test": "node --test src/tests/*.test.js",
+    "start": "node src/server.js"
   }
 }

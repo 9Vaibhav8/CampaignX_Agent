@@ -16,9 +16,9 @@ AegisAI is an AI-powered email marketing platform that automates campaign creati
 
 AegisAI uses a 4-agent system:
 
-1. **Segmentation Agent** – Groups users into targeted cohorts.
-2. **Content Generation Agent** – Creates personalized email campaigns.
-3. **Evaluation Agent** – Assesses campaign quality and engagement potential.
+1. **Brief Agent** – Parses campaign requirements.
+2. **Segmentation Agent** – Groups users into targeted cohorts.
+3. **Content Generation Agent** – Creates personalized email campaigns.
 4. **Optimization Agent** – Refines campaigns based on performance metrics.
 
 ## Tech Stack
@@ -29,8 +29,7 @@ AegisAI uses a 4-agent system:
 
 ### Backend
 
-* FastAPI
-* Python
+* Node.js and Express
 
 ### AI & LLM
 
@@ -50,12 +49,13 @@ AegisAI uses a 4-agent system:
 5. Analyze engagement metrics.
 6. Automatically optimize underperforming campaigns.
 
-## Results
+## Verifying engagement metrics
 
-* Improved subject-line engagement by **25%**
-* Achieved **35–50% email open rates**
-* Reached approximately **20% click-through rate (CTR)**
-* Processed cohorts of **1,000+ users**
+Run `cd backend && npm test` with Node.js 24. The tests use synthetic reports and require no credentials.
+
+Open rate and CTR divide delivered rows marked opened or clicked by total delivered rows. Zero deliveries mean results are pending. Relaunch reports pool counts across segments. These measure email deliveries, not unique people across campaigns. A fixture with 10 clicks from 10 deliveries and 0 from 90 gives 10% pooled CTR. The previous unweighted calculation gave 50%.
+
+For real results, retain anonymized counts per variant, campaign dates, observation window, audience assignment and data source (simulation or live). Report relative lift as (variant rate − baseline rate) / baseline rate for a positive baseline. Only attribute lift to subject lines when other factors are held constant.
 
 ## Future Enhancements
 

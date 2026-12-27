@@ -1,3 +1,4 @@
+import { aggregateMetrics } from "../services/metrics.js"
 import crypto from "crypto"
 import { interpretBrief } from "../agents/briefAgent.js"
 import { segmentUsers } from "../agents/segmentationAgent.js"
@@ -519,16 +520,12 @@ export const approveAndRelaunchOptimized = async (campaign_id, approvedMicroSegm
       )
 
       const validMetrics = allMetrics.filter(Boolean)
-      if (validMetrics.length === 0) {
-        console.error("[relaunch] No metrics returned for any micro-segment")
+      if (validMetrics.length !== sendResults.length) {
+        console.error("[relaunch] Incomplete metrics, skipping aggregate analysis")
         return
       }
 
-      const aggregated = {
-        open_rate: validMetrics.reduce((s, m) => s + (m.metrics.open_rate ?? 0), 0) / validMetrics.length,
-        click_rate: validMetrics.reduce((s, m) => s + (m.metrics.click_rate ?? 0), 0) / validMetrics.length,
-        delivered: validMetrics.reduce((s, m) => s + (m.metrics.delivered ?? 0), 0),
-      }
+      const aggregated = aggregateMetrics(validMetrics.map(m => m.metrics))
 
       console.log(`[relaunch] Aggregated metrics — OR: ${(aggregated.open_rate * 100).toFixed(1)}% CR: ${(aggregated.click_rate * 100).toFixed(1)}%`)
       await analyzeCampaign(sendResults[0].campaign_id, aggregated)
