@@ -14,27 +14,27 @@ import { saveChat, getChatHistory, getChatById, deleteChat } from '../src/api/ch
 
 
 const T = {
-  bg: '#03070F',
-  bgCard: '#070D1A',
-  bgDeep: '#050A14',
-  surface: 'rgba(10,18,35,0.9)',
-  border: 'rgba(56,189,248,0.08)',
-  borderHi: 'rgba(56,189,248,0.20)',
-  borderGlow: 'rgba(56,189,248,0.40)',
-  sky: '#38BDF8',
-  skyDim: 'rgba(56,189,248,0.10)',
-  skyGlow: 'rgba(56,189,248,0.04)',
-  mint: '#34D399',
+  bg: '#F5F8FC',
+  bgCard: '#FFFFFF',
+  bgDeep: '#EDF3FA',
+  surface: 'rgba(255,255,255,0.9)',
+  border: 'rgba(62,100,145,0.21)',
+  borderHi: 'rgba(25,107,189,0.20)',
+  borderGlow: 'rgba(25,107,189,0.40)',
+  sky: '#075FA8',
+  skyDim: 'rgba(25,107,189,0.10)',
+  skyGlow: 'rgba(25,107,189,0.04)',
+  mint: '#047451',
   mintDim: 'rgba(52,211,153,0.10)',
-  gold: '#FBBF24',
+  gold: '#925000',
   goldDim: 'rgba(251,191,36,0.10)',
-  rose: '#FB7185',
+  rose: '#B42348',
   roseDim: 'rgba(251,113,133,0.10)',
-  indigo: '#818CF8',
+  indigo: '#5144BB',
   indigoDim: 'rgba(129,140,248,0.10)',
-  text: '#E2EBF6',
-  textSub: '#7A90B0',
-  textMuted: '#3A4A62',
+  text: '#12263F',
+  textSub: '#394E68',
+  textMuted: '#50637B',
   font: "'IBM Plex Mono', 'Courier New', monospace",
   fontSans: "'DM Sans', 'Segoe UI', sans-serif",
 };
@@ -47,7 +47,7 @@ const GLOBAL_CSS = `
   @keyframes fadeUp { from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)} }
   @keyframes scanline { 0%{transform:translateY(-100%)}100%{transform:translateY(100vh)} }
   @keyframes blink  { 0%,100%{opacity:1}50%{opacity:0} }
-  @keyframes glow   { 0%,100%{box-shadow:0 0 8px rgba(56,189,248,0.2)}50%{box-shadow:0 0 20px rgba(56,189,248,0.5)} }
+  @keyframes glow   { 0%,100%{box-shadow:0 0 8px rgba(25,107,189,0.2)}50%{box-shadow:0 0 20px rgba(25,107,189,0.5)} }
   @keyframes shimmer{ 0%{background-position:-200% 0}100%{background-position:200% 0} }
   @keyframes nodeIn { from{opacity:0;transform:scale(0.8)}to{opacity:1;transform:scale(1)} }
   * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -66,13 +66,13 @@ const GridBg = () => (
   <div style={{
     position: 'fixed', inset: 0, zIndex: 0, pointerEvents: 'none', overflow: 'hidden',
     backgroundImage: `
-      linear-gradient(rgba(56,189,248,0.025) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(56,189,248,0.025) 1px, transparent 1px)
+      linear-gradient(rgba(25,107,189,0.025) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(25,107,189,0.025) 1px, transparent 1px)
     `,
     backgroundSize: '40px 40px',
   }}>
     {/* Radial glow spots */}
-    <div style={{ position: 'absolute', top: '-20%', left: '30%', width: 600, height: 600, background: 'radial-gradient(circle, rgba(56,189,248,0.05) 0%, transparent 70%)', borderRadius: '50%' }} />
+    <div style={{ position: 'absolute', top: '-20%', left: '30%', width: 600, height: 600, background: 'radial-gradient(circle, rgba(25,107,189,0.05) 0%, transparent 70%)', borderRadius: '50%' }} />
     <div style={{ position: 'absolute', bottom: '-20%', right: '20%', width: 500, height: 500, background: 'radial-gradient(circle, rgba(129,140,248,0.04) 0%, transparent 70%)', borderRadius: '50%' }} />
     <div style={{ position: 'absolute', top: '50%', left: '-10%', width: 400, height: 400, background: 'radial-gradient(circle, rgba(52,211,153,0.03) 0%, transparent 70%)', borderRadius: '50%' }} />
   </div>
@@ -1146,7 +1146,7 @@ export default function AegisAgentUI({ user, onLogout }) {
       {/* ── SIDEBAR ── */}
       <div style={{
         position: 'fixed', left: 0, top: 0, height: '100%', width: 256,
-        background: 'rgba(3,7,15,0.97)',
+        background: 'rgba(245,248,252,0.97)',
         borderRight: `1px solid ${T.border}`,
         display: 'flex', flexDirection: 'column', zIndex: 40,
         transform: showHistory ? 'translateX(0)' : 'translateX(-100%)',
@@ -1219,7 +1219,7 @@ export default function AegisAgentUI({ user, onLogout }) {
           position: 'sticky', top: 0, zIndex: 100,
           borderBottom: `1px solid ${T.border}`,
           backdropFilter: 'blur(24px)',
-          background: 'rgba(3,7,15,0.92)',
+          background: 'rgba(245,248,252,0.92)',
           padding: '10px 20px',
           display: 'flex', alignItems: 'center', justifyContent: 'space-between',
         }}>
@@ -1246,9 +1246,9 @@ export default function AegisAgentUI({ user, onLogout }) {
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginLeft: 4 }}>
               <div style={{
                 width: 28, height: 28, borderRadius: 7,
-                background: 'linear-gradient(135deg, #0EA5E9, #38BDF8)',
+                background: 'linear-gradient(135deg, #1169B5, #075FA8)',
                 display: 'flex', alignItems: 'center', justifyContent: 'center',
-                boxShadow: '0 0 16px rgba(56,189,248,0.4)',
+                boxShadow: '0 0 16px rgba(25,107,189,0.4)',
               }}>
                 <Zap size={14} color="white" fill="white" />
               </div>
@@ -1326,9 +1326,9 @@ export default function AegisAgentUI({ user, onLogout }) {
                   {m.role === 'agent' && (
                     <div style={{
                       width: 32, height: 32, borderRadius: 9, flexShrink: 0,
-                      background: 'linear-gradient(135deg, #0284C7, #38BDF8)',
+                      background: 'linear-gradient(135deg, #16499C, #075FA8)',
                       display: 'flex', alignItems: 'center', justifyContent: 'center',
-                      boxShadow: '0 0 14px rgba(56,189,248,0.3)',
+                      boxShadow: '0 0 14px rgba(25,107,189,0.3)',
                     }}>
                       <Bot size={15} color="white" />
                     </div>
@@ -1341,7 +1341,7 @@ export default function AegisAgentUI({ user, onLogout }) {
                         padding: '11px 15px',
                         borderRadius: m.role === 'user' ? '14px 3px 14px 14px' : '3px 14px 14px 14px',
                         background: m.role === 'user'
-                          ? 'linear-gradient(135deg, #0369A1, #0EA5E9)'
+                          ? 'linear-gradient(135deg, #DCEBFF, #D2E7FF)'
                           : T.bgCard,
                         border: m.role === 'user' ? 'none' : `1px solid ${T.border}`,
                         fontFamily: T.fontSans, fontSize: 13, lineHeight: 1.7, color: T.text,
@@ -1376,7 +1376,7 @@ export default function AegisAgentUI({ user, onLogout }) {
         <div style={{
           position: 'fixed', bottom: 0, left: 0, right: 0, zIndex: 50,
           padding: '14px 20px 22px',
-          background: 'linear-gradient(to top, rgba(3,7,15,1) 50%, transparent)',
+          background: 'linear-gradient(to top, rgba(245,248,252,1) 50%, transparent)',
         }}>
           <div style={{ maxWidth: 800, margin: '0 auto' }}>
             <div style={{
@@ -1384,7 +1384,7 @@ export default function AegisAgentUI({ user, onLogout }) {
               background: T.bgCard,
               border: `1px solid ${T.borderHi}`,
               borderRadius: 12, padding: '8px 8px 8px 14px',
-              boxShadow: '0 8px 32px rgba(0,0,0,0.5), 0 0 0 1px rgba(56,189,248,0.05)',
+              boxShadow: '0 8px 32px rgba(32,63,106,0.12), 0 0 0 1px rgba(25,107,189,0.05)',
             }}>
               <Paperclip size={15} color={T.textMuted} style={{ flexShrink: 0 }} />
               <input
@@ -1400,12 +1400,12 @@ export default function AegisAgentUI({ user, onLogout }) {
               />
               <button onClick={handleSend} disabled={!input.trim()} style={{
                 width: 36, height: 36, borderRadius: 9, flexShrink: 0,
-                background: input.trim() ? 'linear-gradient(135deg, #0284C7, #38BDF8)' : 'transparent',
+                background: input.trim() ? 'linear-gradient(135deg, #16499C, #075FA8)' : 'transparent',
                 border: `1px solid ${input.trim() ? 'transparent' : T.border}`,
                 display: 'flex', alignItems: 'center', justifyContent: 'center',
                 cursor: input.trim() ? 'pointer' : 'not-allowed',
                 transition: 'all 0.2s',
-                boxShadow: input.trim() ? '0 0 12px rgba(56,189,248,0.35)' : 'none',
+                boxShadow: input.trim() ? '0 0 12px rgba(25,107,189,0.35)' : 'none',
               }}>
                 <ArrowUp size={16} color={input.trim() ? 'white' : T.textMuted} />
               </button>

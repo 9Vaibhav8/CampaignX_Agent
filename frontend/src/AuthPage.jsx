@@ -4,23 +4,23 @@ import { login, register } from "./api/authApi"
 
 /* ── DESIGN TOKENS — exact match to AegisAgentUI ──────────────────── */
 const T = {
-  bg:         '#03070F',
-  bgCard:     '#070D1A',
-  bgDeep:     '#050A14',
-  border:     'rgba(56,189,248,0.08)',
-  borderHi:   'rgba(56,189,248,0.20)',
-  borderGlow: 'rgba(56,189,248,0.40)',
-  sky:        '#38BDF8',
-  skyDim:     'rgba(56,189,248,0.10)',
-  mint:       '#34D399',
+  bg:         '#F5F8FC',
+  bgCard:     '#FFFFFF',
+  bgDeep:     '#EDF3FA',
+  border:     'rgba(62,100,145,0.21)',
+  borderHi:   'rgba(25,107,189,0.20)',
+  borderGlow: 'rgba(25,107,189,0.40)',
+  sky:        '#075FA8',
+  skyDim:     'rgba(25,107,189,0.10)',
+  mint:       '#047451',
   mintDim:    'rgba(52,211,153,0.10)',
-  gold:       '#FBBF24',
-  rose:       '#FB7185',
+  gold:       '#925000',
+  rose:       '#B42348',
   roseDim:    'rgba(251,113,133,0.10)',
-  indigo:     '#818CF8',
-  text:       '#E2EBF6',
-  textSub:    '#7A90B0',
-  textMuted:  '#3A4A62',
+  indigo:     '#5144BB',
+  text:       '#12263F',
+  textSub:    '#394E68',
+  textMuted:  '#50637B',
   font:       "'IBM Plex Mono', 'Courier New', monospace",
   fontSans:   "'DM Sans', 'Segoe UI', sans-serif",
 }
@@ -30,14 +30,14 @@ const GLOBAL_CSS = `
   @keyframes spin    { from{transform:rotate(0deg)}to{transform:rotate(360deg)} }
   @keyframes fadeUp  { from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)} }
   @keyframes fadeIn  { from{opacity:0}to{opacity:1} }
-  @keyframes glow    { 0%,100%{box-shadow:0 0 8px rgba(56,189,248,0.2)}50%{box-shadow:0 0 20px rgba(56,189,248,0.5)} }
+  @keyframes glow    { 0%,100%{box-shadow:0 0 8px rgba(25,107,189,0.2)}50%{box-shadow:0 0 20px rgba(25,107,189,0.5)} }
   @keyframes blink   { 0%,100%{opacity:1}50%{opacity:0} }
   @keyframes scanline{ 0%{transform:translateY(-100%)}100%{transform:translateY(200%)} }
   @keyframes pulse   { 0%,80%,100%{opacity:0.3;transform:scale(0.8)}40%{opacity:1;transform:scale(1)} }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   input::placeholder { color: ${T.textMuted}; font-family: ${T.fontSans}; font-size: 13px; }
   input:-webkit-autofill {
-    -webkit-box-shadow: 0 0 0 1000px #070D1A inset !important;
+    -webkit-box-shadow: 0 0 0 1000px #FFFFFF inset !important;
     -webkit-text-fill-color: ${T.text} !important;
   }
 `
@@ -47,18 +47,18 @@ const GridBg = () => (
   <div style={{
     position:'fixed', inset:0, zIndex:0, pointerEvents:'none', overflow:'hidden',
     backgroundImage:`
-      linear-gradient(rgba(56,189,248,0.025) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(56,189,248,0.025) 1px, transparent 1px)
+      linear-gradient(rgba(25,107,189,0.025) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(25,107,189,0.025) 1px, transparent 1px)
     `,
     backgroundSize:'40px 40px',
   }}>
-    <div style={{ position:'absolute', top:'-15%', left:'30%', width:600, height:600, background:'radial-gradient(circle, rgba(56,189,248,0.06) 0%, transparent 70%)', borderRadius:'50%' }} />
+    <div style={{ position:'absolute', top:'-15%', left:'30%', width:600, height:600, background:'radial-gradient(circle, rgba(25,107,189,0.06) 0%, transparent 70%)', borderRadius:'50%' }} />
     <div style={{ position:'absolute', bottom:'-15%', right:'20%', width:500, height:500, background:'radial-gradient(circle, rgba(129,140,248,0.05) 0%, transparent 70%)', borderRadius:'50%' }} />
     <div style={{ position:'absolute', top:'40%', left:'-10%', width:400, height:400, background:'radial-gradient(circle, rgba(52,211,153,0.03) 0%, transparent 70%)', borderRadius:'50%' }} />
     {/* Scanline effect */}
     <div style={{
       position:'absolute', left:0, right:0, height:2,
-      background:'linear-gradient(90deg, transparent, rgba(56,189,248,0.06), transparent)',
+      background:'linear-gradient(90deg, transparent, rgba(25,107,189,0.06), transparent)',
       animation:'scanline 8s linear infinite',
       pointerEvents:'none',
     }} />
@@ -104,7 +104,7 @@ const InputField = ({ icon: Icon, type='text', value, onChange, onKeyDown, place
       borderRadius:8,
       background: T.bgDeep,
       transition:'all 0.2s',
-      boxShadow: focused ? `0 0 0 3px rgba(56,189,248,0.06)` : 'none',
+      boxShadow: focused ? `0 0 0 3px rgba(25,107,189,0.06)` : 'none',
     }}>
       <Icon size={13} style={{
         position:'absolute', left:13, top:'50%', transform:'translateY(-50%)',
@@ -189,9 +189,9 @@ export default function AuthPage({ onAuth }) {
           }}>
             <div style={{
               width:34, height:34, borderRadius:9,
-              background:'linear-gradient(135deg, #0284C7, #38BDF8)',
+              background:'linear-gradient(135deg, #16499C, #075FA8)',
               display:'flex', alignItems:'center', justifyContent:'center',
-              boxShadow:'0 0 20px rgba(56,189,248,0.4)',
+              boxShadow:'0 0 20px rgba(25,107,189,0.4)',
             }}>
               <Zap size={17} color="white" fill="white" />
             </div>
@@ -215,7 +215,7 @@ export default function AuthPage({ onAuth }) {
           border:`1px solid ${T.border}`,
           borderRadius:12,
           overflow:'hidden',
-          boxShadow:'0 24px 48px rgba(0,0,0,0.4)',
+          boxShadow:'0 24px 48px rgba(32,63,106,0.12)',
         }}>
 
           {/* Tab toggle */}
@@ -288,7 +288,7 @@ export default function AuthPage({ onAuth }) {
               <button onClick={handleSubmit} disabled={loading} style={{
                 width:'100%', padding:'12px 16px',
                 borderRadius:8, marginTop:4,
-                background: loading ? T.skyDim : 'linear-gradient(135deg, #0284C7, #38BDF8)',
+                background: loading ? T.sky : 'linear-gradient(135deg, #16499C, #075FA8)',
                 border:`1px solid ${loading ? T.borderHi : 'transparent'}`,
                 color:'white',
                 fontFamily:T.font, fontSize:10, fontWeight:700,
@@ -297,7 +297,7 @@ export default function AuthPage({ onAuth }) {
                 cursor: loading ? 'not-allowed' : 'pointer',
                 opacity: loading ? 0.7 : 1,
                 transition:'all 0.2s',
-                boxShadow: loading ? 'none' : '0 4px 16px rgba(56,189,248,0.3)',
+                boxShadow: loading ? 'none' : '0 4px 16px rgba(25,107,189,0.3)',
               }}>
                 {loading
                   ? <>
