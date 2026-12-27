@@ -1,3 +1,4 @@
+import { dispatch, transition } from "../services/transition.js"
 import { aggregateMetrics } from "../services/metrics.js"
 import crypto from "crypto"
 import { interpretBrief } from "../agents/briefAgent.js"
@@ -61,11 +62,11 @@ const resolveSegmentSendTime = (segment, strategyHints, baseOffsetMinutes = 15) 
 }
 
 const splitAudience = (customerIds) => {
-  const shuffled = [...customerIds].sort(() => Math.random() - 0.5)
+  const shuffled = [...new Set(customerIds)].sort(() => Math.random() - 0.5)
   if (shuffled.length < 30) {
     console.warn(`[splitAudience] Audience too small (${shuffled.length}) for A/B test — skipping test split, sending to full group directly`)
     return {
-      testGroup: shuffled,
+      testGroup: [],
       fullGroup: shuffled,
       skippedABTest: true,
     }
@@ -227,7 +228,7 @@ export const runCampaignPipeline = async (user_id, brief) => {
     variants,
     ab_test_skipped: splitResult.skippedABTest ?? false,
     ab_skip_reason: splitResult.skippedABTest
-      ? `Audience too small (${totalRecipients}) — best variant will be sent to full group directly`
+      ? `Audience too small (${totalRecipients}) — choose one variant for direct delivery`
       : null
   }
 }
@@ -243,43 +244,57 @@ export const approveCampaign = async (user_id, campaign_id, acceptedVariantIds =
   if (acceptedVariants.length === 0)
     throw new Error(`[approveCampaign] No matching variant IDs: ${acceptedVariantIds}`)
 
+  const fullIds = new Set(doc.fullGroup)
+  if (!doc.testGroup.length || doc.testGroup.some(id => fullIds.has(id))) {
+    if (acceptedVariants.length !== 1) throw new Error("One approved variant is required for direct delivery")
+    const winner = acceptedVariants[0]
+    return dispatch(Campaign, doc, async claim => {
+      const audience = [...new Set(doc.fullGroup)]
+      const send_time = formatSendTime(20)
+      const result = await sendCampaign({ ...winner.campaign, send_time }, audience)
+      await transition(Campaign, claim, { status: "WINNER_SENT", winner, send_time, real_campaign_id: result.campaign_id })
+      setImmediate(() => analyzeCampaign(user_id, result.campaign_id).catch(console.error))
+      return { status: "WINNER_SENT", campaign_id: result.campaign_id, full_audience_size: audience.length, winner_variant: winner.id }
+    })
+  }
   const perVariant = Math.ceil(doc.testGroup.length / acceptedVariants.length)
   console.log(`[approveCampaign] Sending ${acceptedVariants.length} variant(s) to 20% test group...`)
 
-  const sendResults = await Promise.all(
-    acceptedVariants.map((v, i) => {
-      const group = doc.testGroup.slice(i * perVariant, (i + 1) * perVariant)
-      if (group.length === 0) {
-        console.warn(`[approveCampaign] Variant ${v.id} got empty group — skipping`)
-        return Promise.resolve(null)
-      }
-      const send_time = resolveSegmentSendTime(v.segment, doc.strategyHints, 15)
-      console.log(`[approveCampaign] Variant ${v.id} (${v.segment}) → send_time: ${send_time}`)
-      return sendCampaign({ ...v.campaign, send_time }, group)
-        .then(result => ({ id: v.id, campaign_id: result.campaign_id, recipient_count: group.length, send_time }))
-    })
-  )
-
-  const validResults = sendResults.filter(Boolean)
-
-  await Campaign.updateOne(
-    { user_id, temp_id: campaign_id },
-    { status: "AB_TEST_SENT", acceptedVariantIds, abTestResults: validResults }
-  )
-
-  setImmediate(() =>
-    collectAbTestMetrics(user_id, campaign_id).catch(e =>
-      console.error(`[approveCampaign] Auto metrics collection failed: ${e.message}`)
+  return dispatch(Campaign, doc, async claim => {
+    const sendResults = await Promise.all(
+      acceptedVariants.map((v, i) => {
+        const group = doc.testGroup.slice(i * perVariant, (i + 1) * perVariant)
+        if (group.length === 0) {
+          console.warn(`[approveCampaign] Variant ${v.id} got empty group — skipping`)
+          return Promise.resolve(null)
+        }
+        const send_time = resolveSegmentSendTime(v.segment, doc.strategyHints, 15)
+        console.log(`[approveCampaign] Variant ${v.id} (${v.segment}) → send_time: ${send_time}`)
+        return sendCampaign({ ...v.campaign, send_time }, group)
+          .then(result => ({ id: v.id, campaign_id: result.campaign_id, recipient_count: group.length, send_time }))
+      })
     )
-  )
 
-  return {
-    message: `${validResults.length} variant(s) sent — autonomous monitoring started`,
-    campaign_id,
-    status: "AB_TEST_SENT",
-    ab_test_results: validResults,
-    test_group_size: doc.testGroup.length,
-  }
+    const validResults = sendResults.filter(Boolean)
+
+    await transition(Campaign, claim,
+      { status: "AB_TEST_SENT", acceptedVariantIds, abTestResults: validResults }
+    )
+
+    setImmediate(() =>
+      collectAbTestMetrics(user_id, campaign_id).catch(e =>
+        console.error(`[approveCampaign] Auto metrics collection failed: ${e.message}`)
+      )
+    )
+
+    return {
+      message: `${validResults.length} variant(s) sent — autonomous monitoring started`,
+      campaign_id,
+      status: "AB_TEST_SENT",
+      ab_test_results: validResults,
+      test_group_size: doc.testGroup.length,
+    }
+  })
 }
 
 
@@ -319,8 +334,7 @@ export const collectAbTestMetrics = async (user_id, campaign_id) => {
       doc.segmentMap
     )
 
-    await Campaign.updateOne(
-      { user_id, temp_id: campaign_id },
+    await transition(Campaign, doc,
       {
         abMetrics: metricsResults,
         optimizationResult: optimization,
@@ -358,8 +372,7 @@ export const collectAbTestMetrics = async (user_id, campaign_id) => {
 
   console.log(`[collectMetrics] ✓ Winner: Variant ${winner.id} — awaiting human confirmation...`)
 
-  await Campaign.updateOne(
-    { user_id, temp_id: campaign_id },
+  await transition(Campaign, doc,
     {
       abMetrics: metricsResults,
       winner: {
@@ -399,39 +412,42 @@ export const confirmAndSendWinner = async (user_id, campaign_id) => {
   if (!doc.fullGroup?.length && !doc.testGroup?.length)
     throw new Error("[confirmWinner] No audience found — both fullGroup and testGroup are empty")
 
-  const audienceToSend = doc.fullGroup?.length ? doc.fullGroup : doc.testGroup
+  const tested = new Set(doc.testGroup)
+  const audienceToSend = [...new Set(doc.fullGroup)].filter(id => !tested.has(id))
+  if (!audienceToSend.length) throw new Error("Audience already contacted")
 
   const send_time = formatSendTime(20)
-  const result = await sendCampaign({ ...doc.winner.campaign, send_time }, audienceToSend)
+  return dispatch(Campaign, doc, async claim => {
+    const result = await sendCampaign({ ...doc.winner.campaign, send_time }, audienceToSend)
 
-  // FIX #1 — updateOne awaited before setImmediate fires so real_campaign_id
-  // is guaranteed to be in DB before analyzeCampaign does findOne({ user_id, real_campaign_id })
-  await Campaign.updateOne(
-    { user_id, temp_id: campaign_id },
-    {
+    // FIX #1 — updateOne awaited before setImmediate fires so real_campaign_id
+    // is guaranteed to be in DB before analyzeCampaign does findOne({ user_id, real_campaign_id })
+    await transition(Campaign, claim,
+      {
+        status: "WINNER_SENT",
+        real_campaign_id: result.campaign_id,
+        send_time,
+      }
+    )
+
+    // Safe to fire now — DB write is confirmed
+    setImmediate(() =>
+      analyzeCampaign(user_id, result.campaign_id).catch(e =>
+        console.error(`[confirmWinner] Auto analyze failed: ${e.message}`)
+      )
+    )
+
+    console.log(`[confirmWinner] ✓ Winner sent to ${audienceToSend.length} recipients — ID: ${result.campaign_id}`)
+
+    return {
+      message: "Winner sent to full audience",
+      campaign_id: result.campaign_id,
       status: "WINNER_SENT",
-      real_campaign_id: result.campaign_id,
+      full_audience_size: audienceToSend.length,
+      winner_variant: doc.winner.id,
       send_time,
     }
-  )
-
-  // Safe to fire now — DB write is confirmed
-  setImmediate(() =>
-    analyzeCampaign(user_id, result.campaign_id).catch(e =>
-      console.error(`[confirmWinner] Auto analyze failed: ${e.message}`)
-    )
-  )
-
-  console.log(`[confirmWinner] ✓ Winner sent to ${audienceToSend.length} recipients — ID: ${result.campaign_id}`)
-
-  return {
-    message: "Winner sent to full audience",
-    campaign_id: result.campaign_id,
-    status: "WINNER_SENT",
-    full_audience_size: doc.fullGroup.length,
-    winner_variant: doc.winner.id,
-    send_time,
-  }
+  })
 }
 
 
@@ -453,95 +469,97 @@ export const approveAndRelaunchOptimized = async (user_id, campaign_id, approved
 
   console.log(`[relaunch] Relaunching ${selectedVariants.length} micro-segment variant(s)...`)
 
-  const sendResults = []
+  return dispatch(Campaign, doc, async claim => {
+    const assigned = new Set()
+    const sendResults = []
 
-  for (const variant of selectedVariants) {
-    const targetIds = Object.entries(doc.segmentMap ?? {})
-      .filter(([, info]) => {
-        const segmentMatch = variant.base_segment === "general" || info.segment === variant.base_segment
-        const tagMatch = !variant.dominant_tags?.length ||
-          variant.dominant_tags.some(tag => info.tags?.includes(tag))
-        return segmentMatch && tagMatch
-      })
-      .map(([id]) => id)
+    for (const variant of selectedVariants) {
+      const targetIds = Object.entries(doc.segmentMap ?? {})
+        .filter(([, info]) => {
+          const segmentMatch = variant.base_segment === "general" || info.segment === variant.base_segment
+          const tagMatch = !variant.dominant_tags?.length ||
+            variant.dominant_tags.some(tag => info.tags?.includes(tag))
+          return segmentMatch && tagMatch
+        })
+        .map(([id]) => id)
 
-    const audience = targetIds.length > 0 ? targetIds : doc.fullGroup
+      const audience = targetIds.filter(id => !assigned.has(id))
+      audience.forEach(id => assigned.add(id))
 
-    if (!audience?.length) {
-      console.warn(`[relaunch] No audience for "${variant.micro_segment}" — skipping`)
-      continue
-    }
-
-    const send_time = variant.send_time ?? formatSendTime(25)
-
-    try {
-      const result = await sendCampaign({ ...variant.campaign, send_time }, audience)
-      sendResults.push({
-        micro_segment: variant.micro_segment,
-        base_segment: variant.base_segment,
-        campaign_id: result.campaign_id,
-        sent: audience.length,
-        send_time,
-        subject: variant.campaign.subject,
-        cta: variant.campaign.cta,
-        style: variant.campaign.style_applied,
-        tone: variant.campaign.tone_applied,
-      })
-      console.log(`[relaunch] ✓ "${variant.micro_segment}" → ${audience.length} recipients at ${send_time}`)
-    } catch (e) {
-      console.error(`[relaunch] Failed for "${variant.micro_segment}": ${e.message}`)
-    }
-  }
-
-  if (sendResults.length === 0)
-    throw new Error("[relaunch] All micro-segment sends failed")
-
-  await Campaign.updateOne(
-    { user_id, temp_id: campaign_id },
-    {
-      status: "RELAUNCHED",
-      relaunchResults: sendResults,
-      real_campaign_id: sendResults[0].campaign_id,
-      all_relaunch_campaign_ids: sendResults.map(r => r.campaign_id),
-      version: doc.version + 1,
-    }
-  )
-
-  setImmediate(async () => {
-    try {
-      const allMetrics = await Promise.all(
-        sendResults.map(r =>
-          pollMetricsUntilReady(r.campaign_id)
-            .then(m => ({ campaign_id: r.campaign_id, micro_segment: r.micro_segment, metrics: m }))
-            .catch(e => {
-              console.error(`[relaunch] Metrics failed for ${r.micro_segment}: ${e.message}`)
-              return null
-            })
-        )
-      )
-
-      const validMetrics = allMetrics.filter(Boolean)
-      if (validMetrics.length !== sendResults.length) {
-        console.error("[relaunch] Incomplete metrics, skipping aggregate analysis")
-        return
+      if (!audience?.length) {
+        console.warn(`[relaunch] No audience for "${variant.micro_segment}" — skipping`)
+        continue
       }
 
-      const aggregated = aggregateMetrics(validMetrics.map(m => m.metrics))
+      const send_time = variant.send_time ?? formatSendTime(25)
 
-      console.log(`[relaunch] Aggregated metrics — OR: ${(aggregated.open_rate * 100).toFixed(1)}% CR: ${(aggregated.click_rate * 100).toFixed(1)}%`)
-      await analyzeCampaign(user_id, sendResults[0].campaign_id, aggregated)
-    } catch (e) {
-      console.error(`[relaunch] Auto analyze failed: ${e.message}`)
+      try {
+        const result = await sendCampaign({ ...variant.campaign, send_time }, audience)
+        sendResults.push({
+          micro_segment: variant.micro_segment,
+          base_segment: variant.base_segment,
+          campaign_id: result.campaign_id,
+          sent: audience.length,
+          send_time,
+          subject: variant.campaign.subject,
+          cta: variant.campaign.cta,
+          style: variant.campaign.style_applied,
+          tone: variant.campaign.tone_applied,
+        })
+        console.log(`[relaunch] ✓ "${variant.micro_segment}" → ${audience.length} recipients at ${send_time}`)
+      } catch (e) {
+        throw e
+      }
+    }
+
+    if (sendResults.length === 0)
+      throw new Error("[relaunch] All micro-segment sends failed")
+
+    await transition(Campaign, claim,
+      {
+        status: "RELAUNCHED",
+        relaunchResults: sendResults,
+        real_campaign_id: sendResults[0].campaign_id,
+        all_relaunch_campaign_ids: sendResults.map(r => r.campaign_id),
+      }
+    )
+
+    setImmediate(async () => {
+      try {
+        const allMetrics = await Promise.all(
+          sendResults.map(r =>
+            pollMetricsUntilReady(r.campaign_id)
+              .then(m => ({ campaign_id: r.campaign_id, micro_segment: r.micro_segment, metrics: m }))
+              .catch(e => {
+                console.error(`[relaunch] Metrics failed for ${r.micro_segment}: ${e.message}`)
+                return null
+              })
+          )
+        )
+
+        const validMetrics = allMetrics.filter(Boolean)
+        if (validMetrics.length !== sendResults.length) {
+          console.error("[relaunch] Incomplete metrics, skipping aggregate analysis")
+          return
+        }
+
+        const aggregated = aggregateMetrics(validMetrics.map(m => m.metrics))
+
+        console.log(`[relaunch] Aggregated metrics — OR: ${(aggregated.open_rate * 100).toFixed(1)}% CR: ${(aggregated.click_rate * 100).toFixed(1)}%`)
+        await analyzeCampaign(user_id, sendResults[0].campaign_id, aggregated)
+      } catch (e) {
+        console.error(`[relaunch] Auto analyze failed: ${e.message}`)
+      }
+    })
+
+    return {
+      message: `${sendResults.length} micro-segment variant(s) relaunched`,
+      campaign_id,
+      status: "RELAUNCHED",
+      relaunch_results: sendResults,
+      total_reached: sendResults.reduce((sum, r) => sum + r.sent, 0),
     }
   })
-
-  return {
-    message: `${sendResults.length} micro-segment variant(s) relaunched`,
-    campaign_id,
-    status: "RELAUNCHED",
-    relaunch_results: sendResults,
-    total_reached: sendResults.reduce((sum, r) => sum + r.sent, 0),
-  }
 }
 
 
@@ -549,6 +567,7 @@ export const analyzeCampaign = async (user_id, real_campaign_id, preAggregatedMe
   const doc = await Campaign.findOne({ user_id, real_campaign_id })
   if (!doc) throw new Error("[analyzeCampaign] Campaign not found")
 
+  if (!["WINNER_SENT", "RELAUNCHED"].includes(doc.status)) throw new Error("Campaign already changed")
   console.log(`[analyzeCampaign] Autonomously fetching final metrics for: ${real_campaign_id}`)
 
   const metrics = preAggregatedMetrics ?? await pollMetricsUntilReady(real_campaign_id)
@@ -558,8 +577,7 @@ export const analyzeCampaign = async (user_id, real_campaign_id, preAggregatedMe
 
   if (meetsThreshold(metrics)) {
     console.log(`[analyzeCampaign] ✓ Threshold met — campaign complete`)
-    await Campaign.updateOne(
-      { user_id, real_campaign_id },
+    await transition(Campaign, doc,
       { metrics, status: "COMPLETED", finalScore: score }
     )
     return {
@@ -584,8 +602,7 @@ export const analyzeCampaign = async (user_id, real_campaign_id, preAggregatedMe
 
   if (attemptsRemaining === 0) {
     console.log(`[analyzeCampaign] Max optimization attempts (${MAX_OPTIMIZATION_ATTEMPTS}) reached — closing campaign`)
-    await Campaign.updateOne(
-      { user_id, real_campaign_id },
+    await transition(Campaign, doc,
       { metrics, status: "COMPLETED", finalScore: score }
     )
     return {
@@ -602,8 +619,7 @@ export const analyzeCampaign = async (user_id, real_campaign_id, preAggregatedMe
 
   const optimization = await optimizeCampaign(baseCampaign, metrics, doc.segmentMap)
 
-  await Campaign.updateOne(
-    { user_id, real_campaign_id },
+  await transition(Campaign, doc,
     {
       metrics,
       optimizationResult: optimization,
@@ -709,42 +725,43 @@ export const optimizeAndRetestWinner = async (user_id, campaign_id) => {
 
   console.log(`[optimizeAndRetest] Sending retest variants to test group (${doc.testGroup.length})...`)
 
-  const sendResults = await Promise.all(
-    retestVariants.map((v, i) => {
-      const group = doc.testGroup.slice(i * perVariant, (i + 1) * perVariant)
-      if (!group.length) return Promise.resolve(null)
-      const send_time = resolveSegmentSendTime(v.segment, doc.strategyHints, 15)
-      return sendCampaign({ ...v.campaign, send_time }, group)
-        .then(result => ({ id: v.id, campaign_id: result.campaign_id, recipient_count: group.length, send_time }))
-    })
-  )
-
-  const validResults = sendResults.filter(Boolean)
-
-  await Campaign.updateOne(
-    { user_id, temp_id: campaign_id },
-    {
-      status: "AB_TEST_SENT",
-      variants: retestVariants,
-      abTestResults: validResults,
-      // preserve previous winner info for reference
-      previousWinner: doc.winner,
-    }
-  )
-
-  // Autonomous metrics collection — same as original A/B flow
-  setImmediate(() =>
-    collectAbTestMetrics(user_id, campaign_id).catch(e =>
-      console.error(`[optimizeAndRetest] Auto metrics collection failed: ${e.message}`)
+  return dispatch(Campaign, doc, async claim => {
+    const sendResults = await Promise.all(
+      retestVariants.map((v, i) => {
+        const group = doc.testGroup.slice(i * perVariant, (i + 1) * perVariant)
+        if (!group.length) return Promise.resolve(null)
+        const send_time = resolveSegmentSendTime(v.segment, doc.strategyHints, 15)
+        return sendCampaign({ ...v.campaign, send_time }, group)
+          .then(result => ({ id: v.id, campaign_id: result.campaign_id, recipient_count: group.length, send_time }))
+      })
     )
-  )
 
-  return {
-    message: "Winner retest started — 3 variants sent to test group",
-    campaign_id,
-    status: "AB_TEST_SENT",
-    ab_test_results: validResults,
-    test_group_size: doc.testGroup.length,
-    retest: true,
-  }
+    const validResults = sendResults.filter(Boolean)
+
+    await transition(Campaign, claim,
+      {
+        status: "AB_TEST_SENT",
+        variants: retestVariants,
+        abTestResults: validResults,
+        // preserve previous winner info for reference
+        previousWinner: doc.winner,
+      }
+    )
+
+    // Autonomous metrics collection — same as original A/B flow
+    setImmediate(() =>
+      collectAbTestMetrics(user_id, campaign_id).catch(e =>
+        console.error(`[optimizeAndRetest] Auto metrics collection failed: ${e.message}`)
+      )
+    )
+
+    return {
+      message: "Winner retest started — 3 variants sent to test group",
+      campaign_id,
+      status: "AB_TEST_SENT",
+      ab_test_results: validResults,
+      test_group_size: doc.testGroup.length,
+      retest: true,
+    }
+  })
 }

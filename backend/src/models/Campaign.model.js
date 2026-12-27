@@ -24,6 +24,7 @@ const campaignSchema = new mongoose.Schema(
       type: String,
       enum: [
         "PENDING_APPROVAL",
+        "SENDING",
         "AB_TEST_SENT",
         "COLLECTING_METRICS",          // intermediate — auto-step in progress
         "WINNER_PENDING_CONFIRMATION",

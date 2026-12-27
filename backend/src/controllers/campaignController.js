@@ -1,3 +1,4 @@
+import { transition } from "../services/transition.js"
 import {
   runCampaignPipeline,
   approveCampaign,
@@ -54,8 +55,7 @@ export const rejectCampaignController = async (req, res) => {
     if (!doc) return res.status(404).json({ message: "Campaign not found" })
     if (doc.status !== "PENDING_APPROVAL")
       return res.status(409).json({ message: `Campaign already ${doc.status}` })
-    await Campaign.updateOne(
-      { user_id: req.user._id, temp_id: campaign_id },
+    await transition(Campaign, doc,
       { status: "REJECTED", reject_reason: reason ?? "Rejected by user" }
     )
     res.json({
