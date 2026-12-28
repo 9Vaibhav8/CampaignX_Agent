@@ -9,7 +9,7 @@ export async function geminiText(prompt, env = process.env, request = fetch) {
   if (!key) throw Error("Set GEMINI_API_KEY on the backend")
   const model = env.GEMINI_MODEL?.trim() || "gemini-flash-latest"
   if (!/^[a-zA-Z0-9._-]+$/.test(model)) throw Error("Invalid GEMINI_MODEL")
-  const signal = AbortSignal.timeout(30000)
+  const signal = AbortSignal.timeout(90000)
   let response, body
   try {
     response = await request("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent", {

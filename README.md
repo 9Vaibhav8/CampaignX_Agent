@@ -50,7 +50,8 @@ To generate drafts in the browser, follow the [demo setup](#quick-start). Demo d
 | Delayed reports | Store the schedule in MongoDB and retry collection independently | [Five retries without resending email](#operations) |
 | Copy generation failures | Use template copy and record the fallback in metadata | [Generation agent](backend/src/agents/campaignAgent.js) |
 
-## Architecture
+> [!IMPORTANT]
+> **Set `CAMPAIGN_MODE=demo` before starting a local server.** The default is `live`. Demo mode uses 1,000 synthetic profiles and simulates delivery and reporting. It still sends prompts to the configured AI provider and can consume quota. Use fictional briefs and a separate database.
 
 ```mermaid
 flowchart TD
