@@ -6,6 +6,8 @@ AegisAI turns a brief into three email drafts, tests approved drafts with a samp
 
 [Campaign walkthrough](#campaign-walkthrough) · [Architecture](#architecture) · [Benchmarks](#benchmarks) · [Quick start](#quick-start) · [Configuration](#configuration) · [API](#api) · [Verification](#verification) · [Operations](#operations)
 
+![AegisAI campaign home with four suggested campaigns and a field for a custom brief](docs/aegis-home.webp)
+
 ## Campaign walkthrough
 
 Suppose a bank wants to promote a term deposit to **100 eligible customers**. Here’s how a reviewer could run the campaign.
