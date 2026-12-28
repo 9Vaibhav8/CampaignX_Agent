@@ -1,27 +1,45 @@
-# AegisAI · AI-assisted email campaigns
+# AegisAI · Email campaigns with human approval
 
-AegisAI turns a brief into three email drafts, tests approved drafts with a sample audience, and recommends a winner based on clicks and opens. A reviewer decides what to send and when to send it.
+AegisAI turns a brief into **three email drafts**, tests the ones you approve on a sample audience, and ranks them by clicks and opens. You decide whether to send the winner or run another test.
 
 ![React](https://img.shields.io/badge/React-20232a?logo=react) ![Node.js](https://img.shields.io/badge/Node.js-346a39?logo=nodedotjs&logoColor=white) ![Express](https://img.shields.io/badge/Express-333333?logo=express) ![MongoDB](https://img.shields.io/badge/MongoDB-116149?logo=mongodb&logoColor=white) ![Gemini](https://img.shields.io/badge/Gemini-4254bb?logo=googlegemini&logoColor=white) [![CampaignX CI](https://github.com/9Vaibhav8/CampaignX_Agent/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/9Vaibhav8/CampaignX_Agent/actions/workflows/ci.yml)
 
-[Campaign walkthrough](#campaign-walkthrough) · [Architecture](#architecture) · [Benchmarks](#benchmarks) · [Quick start](#quick-start) · [Configuration](#configuration) · [API](#api) · [Verification](#verification) · [Operations](#operations)
+[Try without keys](#try-without-keys) · [Run the demo](#quick-start) · [Architecture](#architecture) · [Benchmarks](#benchmarks) · [Contribute](#contributing)
 
 ![AegisAI campaign home with four suggested campaigns and a field for a custom brief](docs/aegis-home.webp)
 
 ## Campaign walkthrough
 
-Suppose a bank wants to promote a term deposit to **100 eligible customers**. Here’s how a reviewer could run the campaign.
+**Which email would you send to the other 80 customers?** Start with a brief like this one.
 
-1. **Write the brief.** Specify the audience, tone and offer. AegisAI ranks eligible customers by engagement and drafts three emails in parallel.
-2. **Approve two drafts.** AegisAI splits the 20-person test audience equally between A and B. The other 80 customers wait for the reviewer’s decision.
-3. **Compare results.** In this illustrative example, both emails reached all ten assigned recipients.
+> Draft a term deposit campaign for 100 customers. Use a friendly tone and invite readers to explore the product. Do not invent interest rates.
 
-| Draft | Opens | Clicks | Weighted score |
-| --- | ---: | ---: | ---: |
-| A | 5/10 | 1/10 | 0.22 |
-| B | 4/10 | 2/10 | **0.26** |
+Assume 100 customers qualify. You approve two of the three drafts. AegisAI sends each to 10 people and holds back the remaining 80. Here’s an illustrative result with all 20 messages delivered.
 
-AegisAI recommends **B** because clicks carry more weight than opens. The reviewer can confirm B for the remaining 80 recipients or request a retest. With only ten recipients per draft, the ranking alone provides little evidence that B will perform better with a larger audience.
+| Draft | Example subject line | Opens | Clicks | Score |
+| --- | --- | ---: | ---: | ---: |
+| A | What could your savings earn? | 5/10 | 1/10 | 0.22 |
+| B | Explore term deposit options | 4/10 | 2/10 | **0.26** |
+
+**B wins the ranking despite fewer opens.** Clicks account for 70% of the score. One extra click outweighs one fewer open, but with just ten deliveries per draft, that single click also makes the result fragile. You can retest before committing the remaining 80 recipients.
+
+[See the scoring rules and small-audience exception](#delivery-and-scoring)
+
+## Try without keys
+
+With Node.js 24 and npm, run the backend tests and a local status benchmark without MongoDB or AI credentials.
+
+```sh
+git clone https://github.com/9Vaibhav8/CampaignX_Agent.git
+cd CampaignX_Agent
+npm ci --prefix backend
+npm test --prefix backend
+npm run bench:status --prefix backend
+```
+
+The benchmark checks whether two ways of reading campaign status return identical HTTP responses. Compare the read counts and fixture sizes with the [recorded runs](#benchmarks).
+
+To generate drafts in the browser, follow the [demo setup](#quick-start). Demo delivery is simulated, but AI requests use your provider quota.
 
 ## Engineering highlights
 
@@ -82,10 +100,12 @@ Both local runs used Node.js 24.24.0. Fixture bytes measure simulated database r
 
 ## Quick start
 
+[Configuration](#configuration) · [API](#api) · [Verification](#verification) · [Operations](#operations)
+
 > [!IMPORTANT]
 > **Set `CAMPAIGN_MODE=demo` before starting a local server.** The default is `live`. Demo mode uses 1,000 synthetic profiles and simulates delivery and reporting. It still sends prompts to the configured AI provider and can consume quota. Use fictional briefs and a separate database.
 
-Use Node.js 24, npm, a running MongoDB instance, and a Gemini API key. To check the code without a database or provider credentials, skip to [Verification](#verification).
+Use Node.js 24, npm, a running MongoDB instance, and a Gemini API key. If you already ran the key-free checks, stay in the repository root and run only the frontend install command in step 1.
 
 ### 1. Install dependencies
 
@@ -197,6 +217,9 @@ See the [campaign controller](backend/src/controllers/campaignController.js) for
 
 ## Operations
 
+> [!WARNING]
+> Review subject lines, rates, links and offer terms before approving live delivery. The [fallback templates](backend/src/agents/campaignAgent.js) contain sample financial offers, including specific rates. Check `meta.usedFallback` when reviewing generated copy.
+
 Approval claims a campaign by matching its state and version before entering `SENDING`. In the mocked concurrency test, one of 100 competing approvals claimed the campaign. This guard cannot guarantee exactly-once delivery at the external provider.
 
 **If a send is interrupted**, reconcile `SENDING` or `FAILED` records with provider history before taking further action. Sends do not retry automatically. An intentional retest or relaunch can contact recipients again. Within one relaunch, the first matching approved segment takes precedence.
@@ -243,6 +266,16 @@ The [report worker](backend/src/services/reportWorker.js) starts after MongoDB c
 Use separate databases for demo and live workloads. Keep all workers on the same mode and drain outstanding jobs before switching modes.
 
 </details>
+
+## Contributing
+
+A good first contribution is a test for a campaign decision. For example, compare audiences of 29 and 30 recipients, or check how the ranking changes when opens rise but clicks fall.
+
+1. Trace the decision in the [orchestrator](backend/src/orchestrator/campaignOrchestrator.js) or [metrics service](backend/src/services/metrics.js).
+2. Add a focused case under `backend/src/tests/` using fictional recipients and mocked delivery.
+3. Run the [verification commands](#verification) and include the expected and observed behavior in your pull request.
+
+[Report a bug](https://github.com/9Vaibhav8/CampaignX_Agent/issues/new) with a fictional brief, the campaign mode and steps to reproduce it. Remove credentials and customer data from logs and screenshots.
 
 ## License
 
